@@ -1,0 +1,773 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Serial Number Scanner</title>
+
+<!-- OCR -->
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+
+<!-- Excel -->
+<script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+
+<!-- QR and Barcode -->
+<script src="https://unpkg.com/html5-qrcode"></script>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #fff8df;
+    color: #222;
+}
+
+header {
+    background: #e9b900;
+    padding: 22px;
+    text-align: center;
+    font-size: 25px;
+    font-weight: bold;
+}
+
+.container {
+    max-width: 850px;
+    margin: 25px auto;
+    padding: 15px;
+}
+
+.card {
+    background: white;
+    padding: 20px;
+    margin-bottom: 20px;
+    border-radius: 12px;
+    box-shadow: 0 2px 10px #0002;
+}
+
+h3 {
+    margin-top: 0;
+}
+
+button {
+    padding: 12px 16px;
+    margin: 5px 2px;
+    border: none;
+    border-radius: 7px;
+    background: #e5b500;
+    color: black;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #d0a400;
+}
+
+button:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+input[type=file] {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #ddd;
+    border-radius: 7px;
+}
+
+#preview {
+    width: 100%;
+    max-height: 300px;
+    object-fit: contain;
+    display: none;
+    margin-top: 15px;
+}
+
+#reader {
+    width: 100%;
+    max-width: 500px;
+    margin: 15px auto;
+}
+
+#status {
+    color: #947000;
+    margin: 12px 0;
+    font-weight: bold;
+}
+
+.progress {
+    height: 10px;
+    background: #eee;
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+#progressBar {
+    height: 100%;
+    width: 0%;
+    background: #e5b500;
+}
+
+.table-container {
+    overflow-x: auto;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 450px;
+}
+
+th {
+    background: #e9b900;
+    padding: 12px;
+}
+
+td {
+    padding: 9px;
+    border-bottom: 1px solid #ddd;
+    text-align: center;
+}
+
+td input {
+    width: 100%;
+    padding: 9px;
+    border: 1px solid #ddd;
+    border-radius: 5px;
+    font-family: monospace;
+    font-size: 15px;
+}
+
+.delete-btn {
+    background: #d93636;
+    color: white;
+}
+
+.small {
+    color: #777;
+    font-size: 13px;
+}
+
+.count {
+    font-size: 20px;
+    font-weight: bold;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    SERIAL NUMBER SCANNER
+</header>
+
+<div class="container">
+
+<!-- PHOTO SCANNER -->
+<div class="card">
+
+    <h3>1. Photo / OCR Scanner</h3>
+
+    <p class="small">
+        Upload or take a photo containing serial numbers.
+    </p>
+
+    <input type="file" id="photo" accept="image/*"
+           capture="environment">
+
+    <img id="preview">
+
+    <br><br>
+
+    <button id="scanBtn" onclick="scanImage()" disabled>
+        SCAN PHOTO
+    </button>
+
+    <div id="ocrStatus">Select a photo to start.</div>
+
+    <div class="progress">
+        <div id="progressBar"></div>
+    </div>
+
+</div>
+
+<!-- QR SCANNER -->
+<div class="card">
+
+    <h3>2. QR Code Scanner</h3>
+
+    <p class="small">
+        Scan QR codes using your mobile back camera.
+    </p>
+
+    <button onclick="startScanner('qr')">
+        START QR SCANNER
+    </button>
+
+    <div id="qrStatus">QR scanner stopped.</div>
+
+    <div id="reader"></div>
+
+</div>
+
+<!-- BARCODE SCANNER -->
+<div class="card">
+
+    <h3>3. Barcode Scanner</h3>
+
+    <p class="small">
+        Scan product barcodes and serial number barcodes.
+    </p>
+
+    <button onclick="startScanner('barcode')">
+        START BARCODE SCANNER
+    </button>
+
+    <button onclick="stopScanner()">
+        STOP CAMERA
+    </button>
+
+    <div id="barcodeStatus">
+        Barcode scanner stopped.
+    </div>
+
+</div>
+
+<!-- RESULTS -->
+<div class="card">
+
+    <h3>Scanned Serial Numbers</h3>
+
+    <div class="count">
+        Total: <span id="total">0</span>
+    </div>
+
+    <p class="small">
+        All photo, QR and barcode results appear below.
+        You can edit incorrect readings.
+    </p>
+
+    <div class="table-container">
+
+        <table>
+            <thead>
+                <tr>
+                    <th>S.No</th>
+                    <th>Type</th>
+                    <th>Serial Number</th>
+                    <th>Delete</th>
+                </tr>
+            </thead>
+
+            <tbody id="results"></tbody>
+        </table>
+
+    </div>
+
+    <br>
+
+    <button onclick="copyNumbers()">COPY ALL</button>
+
+    <button onclick="downloadExcel()">DOWNLOAD EXCEL</button>
+
+    <button onclick="downloadCSV()">DOWNLOAD CSV</button>
+
+    <button class="delete-btn" onclick="clearAll()">
+        CLEAR ALL
+    </button>
+
+</div>
+
+</div>
+
+<script>
+
+let selectedImage = null;
+let scanner = null;
+let scanning = false;
+
+let serialNumbers = [];
+let lastScans = new Map();
+
+const photo = document.getElementById("photo");
+const preview = document.getElementById("preview");
+const scanBtn = document.getElementById("scanBtn");
+
+// PHOTO UPLOAD
+
+photo.addEventListener("change", function() {
+
+    const file = this.files[0];
+
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+        alert("Please select an image.");
+        return;
+    }
+
+    selectedImage = file;
+
+    preview.src = URL.createObjectURL(file);
+    preview.style.display = "block";
+
+    scanBtn.disabled = false;
+
+    document.getElementById("ocrStatus").innerText =
+        "Photo selected. Ready to scan.";
+
+});
+
+// ADD SERIAL NUMBER
+
+function addSerial(value, type) {
+
+    value = String(value);
+
+    if (!value.trim()) return;
+
+    // Prevent duplicate results
+    const duplicate = serialNumbers.some(item =>
+        item.value === value
+    );
+
+    if (duplicate) {
+        return;
+    }
+
+    serialNumbers.push({
+        value: value,
+        type: type
+    });
+
+    displayResults();
+
+}
+
+// DISPLAY RESULTS
+
+function displayResults() {
+
+    const tbody = document.getElementById("results");
+
+    tbody.innerHTML = "";
+
+    serialNumbers.forEach((item, index) => {
+
+        const row = document.createElement("tr");
+
+        const sno = document.createElement("td");
+        sno.innerText = index + 1;
+
+        const type = document.createElement("td");
+        type.innerText = item.type;
+
+        const valueCell = document.createElement("td");
+
+        const input = document.createElement("input");
+
+        input.type = "text";
+        input.value = item.value;
+
+        input.addEventListener("input", function() {
+            serialNumbers[index].value = this.value;
+        });
+
+        valueCell.appendChild(input);
+
+        const deleteCell = document.createElement("td");
+
+        const btn = document.createElement("button");
+
+        btn.innerText = "X";
+        btn.className = "delete-btn";
+
+        btn.onclick = function() {
+
+            serialNumbers.splice(index, 1);
+
+            displayResults();
+
+        };
+
+        deleteCell.appendChild(btn);
+
+        row.appendChild(sno);
+        row.appendChild(type);
+        row.appendChild(valueCell);
+        row.appendChild(deleteCell);
+
+        tbody.appendChild(row);
+
+    });
+
+    document.getElementById("total").innerText =
+        serialNumbers.length;
+
+}
+
+// OCR PHOTO SCANNING
+
+async function scanImage() {
+
+    if (!selectedImage) return;
+
+    scanBtn.disabled = true;
+
+    document.getElementById("ocrStatus").innerText =
+        "Scanning photo...";
+
+    try {
+
+        const worker = await Tesseract.createWorker("eng", 1, {
+
+            logger: function(message) {
+
+                if (message.status === "recognizing text") {
+
+                    const percent =
+                        Math.round(message.progress * 100);
+
+                    document.getElementById("progressBar")
+                        .style.width = percent + "%";
+
+                    document.getElementById("ocrStatus")
+                        .innerText = "Scanning: " + percent + "%";
+
+                }
+
+            }
+
+        });
+
+        const result = await worker.recognize(selectedImage);
+
+        const lines = result.data.lines
+            .map(line => line.text.trim())
+            .filter(line => line.length > 0);
+
+        lines.forEach(line => {
+            addSerial(line, "PHOTO");
+        });
+
+        await worker.terminate();
+
+        document.getElementById("ocrStatus").innerText =
+            "Photo scanning completed.";
+
+    } catch (error) {
+
+        console.error(error);
+
+        document.getElementById("ocrStatus").innerText =
+            "Scanning failed. Please try again.";
+
+    }
+
+    scanBtn.disabled = false;
+
+}
+
+// QR AND BARCODE SCANNING
+
+async function startScanner(type) {
+
+    await stopScanner();
+
+    document.getElementById("qrStatus").innerText = "";
+    document.getElementById("barcodeStatus").innerText = "";
+
+    let formats;
+
+    if (type === "qr") {
+
+        formats = [
+            Html5QrcodeSupportedFormats.QR_CODE
+        ];
+
+    } else {
+
+        formats = [
+            Html5QrcodeSupportedFormats.CODE_128,
+            Html5QrcodeSupportedFormats.CODE_39,
+            Html5QrcodeSupportedFormats.CODE_93,
+            Html5QrcodeSupportedFormats.CODABAR,
+            Html5QrcodeSupportedFormats.EAN_13,
+            Html5QrcodeSupportedFormats.EAN_8,
+            Html5QrcodeSupportedFormats.UPC_A,
+            Html5QrcodeSupportedFormats.UPC_E,
+            Html5QrcodeSupportedFormats.ITF,
+            Html5QrcodeSupportedFormats.PDF_417,
+            Html5QrcodeSupportedFormats.DATA_MATRIX,
+            Html5QrcodeSupportedFormats.AZTEC
+        ];
+
+    }
+
+    scanner = new Html5Qrcode("reader", {
+        formatsToSupport: formats,
+        verbose: false
+    });
+
+    const config = {
+        fps: 10,
+        aspectRatio: 1.0
+    };
+
+    const onSuccess = function(decodedText) {
+
+        const now = Date.now();
+
+        const lastTime = lastScans.get(decodedText) || 0;
+
+        // Ignore repeated camera readings within 3 seconds
+        if (now - lastTime < 3000) return;
+
+        lastScans.set(decodedText, now);
+
+        addSerial(decodedText, type.toUpperCase());
+
+        document.getElementById(
+            type === "qr" ? "qrStatus" : "barcodeStatus"
+        ).innerText = "Scanned: " + decodedText;
+
+    };
+
+    try {
+
+        // Request the back camera
+        await scanner.start(
+            { facingMode: "environment" },
+            config,
+            onSuccess,
+            function() {}
+        );
+
+        scanning = true;
+
+        document.getElementById(
+            type === "qr" ? "qrStatus" : "barcodeStatus"
+        ).innerText = "Camera active. Ready to scan.";
+
+    } catch (error) {
+
+        console.error(error);
+
+        document.getElementById(
+            type === "qr" ? "qrStatus" : "barcodeStatus"
+        ).innerText =
+            "Unable to start camera. Check camera permission.";
+
+    }
+
+}
+
+// STOP CAMERA
+
+async function stopScanner() {
+
+    if (scanner && scanning) {
+
+        try {
+
+            await scanner.stop();
+
+        } catch(error) {
+
+            console.log(error);
+
+        }
+
+        scanning = false;
+
+    }
+
+    if (scanner) {
+
+        try {
+            scanner.clear();
+        } catch(error) {
+            console.log(error);
+        }
+
+        scanner = null;
+
+    }
+
+}
+
+// COPY RESULTS
+
+async function copyNumbers() {
+
+    if (serialNumbers.length === 0) {
+        alert("No serial numbers available.");
+        return;
+    }
+
+    const text = serialNumbers
+        .map(item => item.value)
+        .join("\n");
+
+    try {
+
+        await navigator.clipboard.writeText(text);
+
+        alert("Serial numbers copied!");
+
+    } catch(error) {
+
+        alert("Unable to copy. Check browser permissions.");
+
+    }
+
+}
+
+// EXCEL EXPORT
+
+function downloadExcel() {
+
+    if (serialNumbers.length === 0) {
+        alert("No serial numbers available.");
+        return;
+    }
+
+    const data = [
+        ["S.No", "Type", "Serial Number"]
+    ];
+
+    serialNumbers.forEach((item, index) => {
+
+        data.push([
+            index + 1,
+            item.type,
+            item.value
+        ]);
+
+    });
+
+    const worksheet = XLSX.utils.aoa_to_sheet(data);
+
+    // Keep serial numbers as text
+    serialNumbers.forEach((item, index) => {
+
+        const cell = worksheet["C" + (index + 2)];
+
+        if (cell) {
+            cell.t = "s";
+            cell.v = item.value;
+        }
+
+    });
+
+    worksheet["!cols"] = [
+        { wch: 10 },
+        { wch: 15 },
+        { wch: 35 }
+    ];
+
+    const workbook = XLSX.utils.book_new();
+
+    XLSX.utils.book_append_sheet(
+        workbook,
+        worksheet,
+        "Serial Numbers"
+    );
+
+    XLSX.writeFile(
+        workbook,
+        "Serial_Numbers.xlsx"
+    );
+
+}
+
+// CSV EXPORT
+
+function downloadCSV() {
+
+    if (serialNumbers.length === 0) {
+        alert("No serial numbers available.");
+        return;
+    }
+
+    const rows = [
+        ["S.No", "Type", "Serial Number"]
+    ];
+
+    serialNumbers.forEach((item, index) => {
+
+        rows.push([
+            index + 1,
+            item.type,
+            item.value
+        ]);
+
+    });
+
+    const csv = rows.map(row =>
+        row.map(value =>
+            '"' + String(value).replace(/"/g, '""') + '"'
+        ).join(",")
+    ).join("\r\n");
+
+    const blob = new Blob(
+        ["\uFEFF" + csv],
+        { type: "text/csv;charset=utf-8;" }
+    );
+
+    const link = document.createElement("a");
+
+    link.href = URL.createObjectURL(blob);
+    link.download = "Serial_Numbers.csv";
+
+    link.click();
+
+    URL.revokeObjectURL(link.href);
+
+}
+
+// CLEAR ALL
+
+async function clearAll() {
+
+    if (!confirm("Delete all scanned serial numbers?")) {
+        return;
+    }
+
+    await stopScanner();
+
+    serialNumbers = [];
+    lastScans.clear();
+
+    displayResults();
+
+    selectedImage = null;
+
+    photo.value = "";
+
+    preview.style.display = "none";
+
+    scanBtn.disabled = true;
+
+    document.getElementById("ocrStatus").innerText =
+        "Select a photo to start.";
+
+    document.getElementById("progressBar").style.width = "0%";
+
+    document.getElementById("qrStatus").innerText =
+        "QR scanner stopped.";
+
+    document.getElementById("barcodeStatus").innerText =
+        "Barcode scanner stopped.";
+
+}
+
+</script>
+
+</body>
+</html>
